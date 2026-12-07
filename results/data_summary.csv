@@ -1,0 +1,8 @@
+"item","value"
+"Samples listed in GEO",72
+"Samples without NCBI counts (removed)",17
+"Children (complete pairs)",19
+"Samples analysed",38
+"Genes in NCBI count matrix",39376
+"Genes after filtering",15569
+"Median reads per sample (millions)",7.5

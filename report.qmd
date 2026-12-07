@@ -1,0 +1,357 @@
+---
+title: "Host blood transcriptional response to symptomatic *Plasmodium falciparum* malaria in children"
+subtitle: "A paired RNA-seq analysis of GEO dataset GSE156791"
+author:
+  - name: "Victoria Owusua Amoako"
+    affiliations:
+      - name: "Department of Computer Engineering, KNUST, Ghana"
+date: today
+date-format: "D MMMM YYYY"
+title-block-banner: "#14324a"
+title-block-banner-color: "#ffffff"
+format:
+  html:
+    theme: cosmo
+    css: report-style.css
+    toc: true
+    toc-depth: 2
+    toc-title: "Contents"
+    number-sections: true
+    embed-resources: true
+    fig-cap-location: bottom
+    tbl-cap-location: top
+    smooth-scroll: true
+knitr:
+  opts_chunk:
+    fig.align: "center"
+    out.width: "85%"
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r setup}
+library(knitr)
+res <- function(f) {
+  p <- file.path("results", f)
+  if (file.exists(p)) read.csv(p, check.names = FALSE) else NULL
+}
+fig <- function(f) {
+  p <- file.path("figures", f)
+  if (file.exists(p)) include_graphics(p) else cat("*(figure not produced:", f, ")*")
+}
+val <- function(tab, row) tab$value[row]
+
+# Summary tables mix whole numbers and decimals in one column. Show whole
+# numbers without decimals ("72", not "72.0") and with thousands separators.
+tidy_values <- function(tab) {
+  if (is.null(tab)) return(NULL)
+  tab$value <- sapply(as.character(tab$value), function(v) {
+    x <- suppressWarnings(as.numeric(v))
+    if (is.na(x)) v
+    else if (x == round(x)) format(x, big.mark = ",", scientific = FALSE)
+    else as.character(signif(x, 3))
+  })
+  tab
+}
+# Very small p-values would print as 0 in a table, so show them as 1.2e-15
+fmt_p <- function(p) formatC(p, format = "e", digits = 1)
+
+data_sum <- tidy_values(res("data_summary.csv"))
+qc_sum   <- tidy_values(res("qc_summary.csv"))
+de_sum   <- tidy_values(res("deseq2_summary.csv"))
+adj_sum  <- tidy_values(res("deseq2_cell_adjusted_summary.csv"))
+cmp_sum  <- tidy_values(res("method_comparison_summary.csv"))
+go_sum   <- tidy_values(res("pathways_summary.csv"))
+clf_sum  <- tidy_values(res("classifier_summary.csv"))
+cells    <- res("cell_type_score_tests.csv")
+de       <- res("deseq2_results.csv")
+
+# Look up a value in a summary table by the start of its label
+pick <- function(tab, label) {
+  if (is.null(tab)) return("?")
+  tab$value[grepl(label, tab[[1]], fixed = TRUE)][1]
+}
+num <- function(x) as.numeric(gsub(",", "", x))
+go_up   <- pick(go_sum, "Sets up")
+go_down <- pick(go_sum, "Sets down")
+go_total <- if (go_up == "?") "?" else num(go_up) + num(go_down)
+```
+
+::: {.key-findings}
+## Key findings {.kf-title .unnumbered .unlisted}
+
+::: {.stat-grid}
+::: {.stat}
+[`r pick(data_sum, "Children")`]{.stat-num}
+[children sampled before and during malaria]{.stat-label}
+:::
+::: {.stat}
+[`r pick(de_sum, "Significant at FDR")`]{.stat-num}
+[of `r pick(data_sum, "Genes after filtering")` genes changed (FDR < 0.05)]{.stat-label}
+:::
+::: {.stat}
+[`r go_total`]{.stat-num}
+[biological processes changed]{.stat-label}
+:::
+::: {.stat}
+[`r pick(clf_sum, "Honest AUC, mean")`]{.stat-num}
+[AUC for telling infected from uninfected blood]{.stat-label}
+:::
+:::
+
+Each child was sampled before infection and again during symptomatic malaria, so every comparison is within the same child. Neutrophil and inflammatory genes rose and T-cell and NK-cell genes fell, in line with a shift in blood cell composition seen in every child. Pathways for IL-1β and TNF production, the cytokines behind fever, went up, while ribosome and protein-translation pathways went down. A small gene classifier, tested on children it had not seen, separated infected from uninfected samples with an AUC of `r pick(clf_sum, "Honest AUC, mean")`.
+:::
+
+# Question
+
+Malaria is still one of the leading causes of illness and death in young children in West Africa. When a child develops symptomatic malaria, the immune system responds, and that response shows up in the genes that blood cells switch on and off.
+
+This project asks: **how does a child's blood gene expression change when they develop symptomatic malaria, compared with their own blood before infection?** It also asks how much of that change reflects a shift in which cell types are in the blood, whether the answer depends on the statistical method, and whether a small set of genes can tell infected from uninfected samples.
+
+# Data
+
+The data come from a longitudinal cohort of children in Burkina Faso (GEO accession [GSE156791](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE156791), Idaghdour lab, NYU Abu Dhabi). Children were enrolled at the end of the dry season, when none were infected, and followed until they developed malaria. Whole blood was collected at both points and sequenced (globin-depleted, stranded total RNA, Illumina HiSeq 2500).
+
+Raw gene-level counts were taken from NCBI's standardised re-processing of the GEO data (GRCh38.p13 alignment). Sample status and child ID were parsed from the GEO sample titles.
+
+**Prior work.** These data were first published by Abdrabou et al. (2021), who combined serum metabolomics with RNA-seq from the same children. Their published gene expression results centre on immunoregulatory lymphocyte genes and their link to infection-associated steroids, tested with paired t-tests. This report is an independent, genome-wide re-analysis of the same samples. It adds a count-based paired differential expression analysis, a check on blood cell composition, a comparison of two statistical methods, pathway testing and a classifier evaluated without data leakage.
+
+```{r}
+#| label: tbl-data
+#| tbl-cap: "Samples and genes at each stage of data preparation."
+kable(data_sum, col.names = c("Measure", "Value"))
+```
+
+NCBI's re-processing produced counts for only 55 of the 72 samples in the series. Samples without counts were removed, and then any child left with a single sample was removed, which left 19 complete pairs. Each child in the analysis contributes one sample before infection and one during symptomatic malaria. This **paired design** is the core strength of the dataset: comparing each child with themselves removes differences between children (genetics, age, sex, nutrition) that would otherwise add noise.
+
+# Methods
+
+All analysis was done in R. The code is in the `R/` folder and runs end to end with `run_all.R`.
+
+1. **Filtering.** Genes with too few reads to test were removed with `edgeR::filterByExpr`.
+2. **Quality control.** Counts were transformed with DESeq2's variance-stabilising transformation (VST) for PCA and sample-distance analysis.
+3. **Differential expression.** DESeq2 with the design `~ child + status`, so infection is tested within children. Log fold changes were shrunk with apeglm. Genes were called significant at Benjamini-Hochberg FDR < 0.05 and, where stated, |log2 fold change| > 1.
+4. **Cell-composition sensitivity analysis.** Marker-gene scores for five white blood cell types were computed per sample. The DESeq2 model was refitted with neutrophil and T-cell scores as covariates.
+5. **Method comparison.** The same paired model was fitted with limma-voom (TMM normalisation, precision weights) and compared with DESeq2.
+6. **Pathway analysis.** limma's `camera` competitive gene-set test on GO biological-process terms (15 to 500 genes), which accounts for correlation between genes in a set.
+7. **Classification.** Elastic-net logistic regression (`glmnet`, alpha = 0.5) on VST expression. Performance was estimated with nested cross-validation in which folds contain whole children and gene selection happens inside each training fold, repeated five times.
+
+# Quality control
+
+```{r}
+#| label: fig-depth
+#| fig-cap: "Reads assigned to genes for each sample."
+fig("qc_library_sizes.png")
+```
+
+```{r}
+#| label: fig-pca
+#| fig-cap: "PCA of the 500 most variable genes. Grey lines connect the two samples from each child."
+fig("qc_pca.png")
+```
+
+```{r}
+#| label: tbl-qc
+#| tbl-cap: "Quality-control summary."
+kable(qc_sum, col.names = c("Measure", "Value"))
+```
+
+```{r}
+#| label: fig-pca-child
+#| fig-cap: "PCA after removing child-to-child differences."
+fig("qc_pca_child_removed.png")
+```
+
+```{r}
+#| label: fig-distances
+#| fig-cap: "Euclidean distances between samples on the VST scale."
+#| out-width: "72%"
+fig("qc_sample_distances.png")
+```
+
+::: {.callout-note appearance="simple" icon=false}
+## Interpretation
+Infection status was the largest source of variation in the data. PC1 explained 40.5% of the variance across the 500 most variable genes, and infection status accounted for 55% of the spread along it. Most grey lines run from the uninfected cluster towards the infected samples, so the children changed in a similar direction when they became ill. Children also differed from each other (child explained 28% of PC1). Once those differences were removed, PC1 explained 66.6% of the variance and separated infected from uninfected samples almost completely. One child's two samples stayed close together, which suggests little change between visits.
+
+In the distance heatmap, ten infected samples formed a tight cluster, two sat among the uninfected samples and the other seven formed a mixed group. Time since symptom onset, parasite density or age could explain this split, but none of these is recorded in the public data. No sample stood out as an outlier, so all 38 were kept.
+:::
+
+## Changes in blood cell composition
+
+Whole blood is a mixture of cell types. Infection can change that mixture, for example by increasing neutrophils, and that alone would change gene expression even if no cell changed its behaviour.
+
+```{r}
+#| label: fig-cells
+#| fig-cap: "Marker-gene scores per cell type, before and during infection. Lines join samples from the same child."
+fig("qc_cell_type_scores.png")
+```
+
+```{r}
+#| label: tbl-cells
+#| tbl-cap: "Change in cell-type marker scores within each child (paired Wilcoxon test)."
+kable(cells, col.names = c("Cell type", "Markers found", "Median change",
+                           "Children increased", "Children", "p (paired Wilcoxon)", "FDR"))
+```
+
+T-cell and NK-cell scores fell in all 19 children, and B-cell scores fell in 15. Neutrophil and monocyte scores rose in most children (14 and 13 of 19). This matches the drop in circulating lymphocytes and the rise in myeloid cells described in acute malaria. In a related study of children from the same research programme in Burkina Faso, Dieng et al. (2020) estimated immune cell proportions by deconvolution and also found lymphocyte depletion, driven by loss of B cells and CD4 T cells. It also means that many of the gene-level changes below may reflect a change in which cells are in the blood rather than in what those cells are doing.
+
+# Differential expression (DESeq2)
+
+```{r}
+#| label: tbl-de
+#| tbl-cap: "Differential expression summary (DESeq2, paired design)."
+kable(de_sum, col.names = c("Measure", "Value"))
+```
+
+```{r}
+#| label: fig-volcano
+#| fig-cap: "Volcano plot. Dashed lines mark FDR = 0.05 and a two-fold change. Grey points include genes that are significant but changed less than two-fold."
+fig("de_volcano.png")
+```
+
+```{r}
+#| label: fig-heatmap
+#| fig-cap: "Top 50 genes by adjusted p-value, child effects removed, row-scaled."
+#| out-width: "72%"
+fig("de_heatmap_top50.png")
+```
+
+```{r}
+#| label: tbl-topgenes
+#| tbl-cap: "Top 20 named genes by adjusted p-value."
+top <- head(de[!is.na(de$padj) & !grepl("^LOC[0-9]", de$symbol), ], 20)
+top <- data.frame(Gene = top$symbol,
+                  `log2 FC (shrunk)` = round(top$log2FC_shrunk, 2),
+                  `Mean count` = round(top$base_mean),
+                  FDR = fmt_p(top$padj), check.names = FALSE)
+kable(top)
+```
+
+```{r}
+#| label: fig-pvalues
+#| fig-cap: "Raw p-value distribution: a flat background with a peak near zero indicates a well-behaved test."
+#| out-width: "65%"
+fig("de_pvalue_histogram.png")
+```
+
+::: {.callout-note appearance="simple" icon=false}
+## Interpretation
+The infection effect was large and widespread. Of 15,569 genes tested, 10,119 changed at FDR < 0.05 and 752 changed more than two-fold (587 up, 165 down). The p-value histogram has a tall peak near zero and almost no flat background, which is what an effect reaching most of the transcriptome looks like.
+
+The largest increases were in neutrophil and inflammatory genes (CD177, MMP8, MMP9, GPR84, haptoglobin), complement (C1QB) and ITGA7, the gene with the strongest evidence overall. The largest decreases were in T-cell, NK-cell and γδ T-cell genes (CD3E, TRDC, TRGV9, ZNF683). This fits the neutrophil signature that Lee et al. (2018) linked to malaria severity, and the cell-type scores above suggest much of it follows from the shift in blood cell composition.
+
+Classic type I interferon-stimulated genes (ISG15, RSAD2, IFI27) barely changed, although some interferon-γ-inducible genes did rise (GBP1, ANKRD22). Other malaria studies have reported strong type I interferon signatures, so their absence here may reflect when the children were sampled or their history of earlier infections. These data cannot tell those explanations apart.
+:::
+
+## Sensitivity to cell composition
+
+```{r}
+#| label: tbl-adjusted
+#| tbl-cap: "Main model compared with the model adjusted for neutrophil and T-cell scores."
+kable(adj_sum, col.names = c("Measure", "Value"))
+```
+
+This comparison needs careful reading. If infection drives most of the change in neutrophil and T-cell scores, adjusting for those scores also removes part of the true infection effect (over-adjustment). Genes that stay significant after adjustment are the strongest candidates for a change in cell behaviour rather than cell numbers. Genes that disappear could reflect either. Separating these properly would need measured cell counts or a formal deconvolution method.
+
+Here only 3 genes stayed significant after adjustment, and fold changes from the two models correlated weakly (r = 0.38). T-cell and NK-cell scores fell in every child, so the cell scores carry almost the same information as infection status. The result therefore most likely reflects over-adjustment as well as genuine composition effects. The safest reading is that most of the expression changes track the change in blood cell mix, and that this design cannot measure how much the cells themselves changed.
+
+# Comparison with limma-voom
+
+```{r}
+#| label: tbl-methods
+#| tbl-cap: "Agreement between DESeq2 and limma-voom."
+kable(cmp_sum, col.names = c("Measure", "Value"))
+```
+
+```{r}
+#| label: fig-methods
+#| fig-cap: "log2 fold changes from DESeq2 and limma-voom for every gene."
+fig("method_comparison_fold_changes.png")
+```
+
+The two methods agree closely. Fold changes correlate at r = 0.995, 9,771 genes are significant in both (94% of the combined list), and every shared gene changes in the same direction. The main findings therefore do not depend on DESeq2's particular modelling choices.
+
+# Pathways
+
+```{r}
+#| label: tbl-pathways
+#| tbl-cap: "GO biological-process sets tested with camera."
+if (is.null(go_sum)) cat("*Pathway step not run yet.*") else kable(go_sum, col.names = c("Measure", "Value"))
+```
+
+```{r}
+#| label: fig-pathways
+#| fig-cap: "GO biological processes with the strongest coordinated change (camera, FDR < 0.05)."
+fig("pathways_go_camera.png")
+```
+
+GO terms overlap heavily, and a set can reach significance through genes it shares with unrelated processes. Some significant sets here (for example "myoblast fusion" and "syncytium formation") describe muscle biology and most likely reflect shared immune or housekeeping genes, so they should not be read literally.
+
+```{r}
+#| label: tbl-goterms
+#| tbl-cap: "The 20 most significant GO biological processes."
+go <- res("pathways_go_camera.csv")
+go_top <- if (is.null(go)) data.frame() else head(go[go$FDR < 0.05, c("term", "NGenes", "Direction", "FDR")], 20)
+if (nrow(go_top) > 0) {
+  go_top$FDR <- fmt_p(go_top$FDR)
+  kable(go_top, row.names = FALSE, col.names = c("GO term", "Genes", "Direction", "FDR"))
+}
+```
+
+Of 3,836 GO biological processes tested, 87 went up and 147 went down at FDR < 0.05. The strongest increases were in interleukin-1β and TNF production, phagocytosis and myeloid leukocyte activation. IL-1β and TNF are the cytokines behind malarial fever, and neutrophils and monocytes, whose scores rose, are a major source of them. The strongest decreases were in ribosome biogenesis, rRNA processing and cytoplasmic and mitochondrial translation. A multi-cohort analysis also found lower expression of ribosome and translation genes in malaria (Zhang et al., 2022). Part of this signal probably comes from the loss of lymphocytes, which express ribosomal genes highly.
+
+# Classifying infection status from blood expression
+
+```{r}
+#| label: tbl-classifier
+#| tbl-cap: "Classifier performance on held-out children."
+kable(clf_sum, col.names = c("Measure", "Value"))
+```
+
+```{r}
+#| label: fig-roc
+#| fig-cap: "ROC curve for held-out children (first repeat of nested cross-validation)."
+#| out-width: "55%"
+fig("classifier_roc.png")
+```
+
+```{r}
+#| label: fig-coefficients
+#| fig-cap: "Genes with non-zero coefficients in the model fitted to all samples."
+#| out-width: "70%"
+fig("classifier_coefficients.png")
+```
+
+The "leaky" estimate is shown only to make a point: picking genes using all samples, and letting a child's two samples fall into different folds, makes a classifier look better than it is. The honest estimate is the one to report. Because symptomatic malaria produces a strong blood signature, high accuracy is expected. The more useful results are how few genes the model needs and which ones it picks.
+
+On children it had not seen during training, the model reached a mean AUC of 0.95 (SD 0.014 over five repeats) and 88% accuracy, with 38 genes in the final model. The leaky estimate (0.956) was only slightly higher, because the infection signal is strong enough that leakage adds little here. Performance in a new cohort, with different ages, seasons or infection histories, is likely to be lower.
+
+# Limitations
+
+- **Cell composition.** Whole-blood RNA mixes signals from many cell types. Marker scores are only a rough proxy for measured blood counts.
+- **Timing and season.** Uninfected samples were taken at the end of the dry season and infected samples later, in the transmission season. Season, age (a few months older), and other infections change in the same direction as infection status and cannot be separated in this design.
+- **Symptomatic infections only.** Asymptomatic infections and severe malaria are not represented, so the results describe uncomplicated clinical malaria.
+- **No independent validation cohort.** The classifier's performance is estimated by cross-validation within one cohort and may be lower in another population.
+- **Missing clinical data.** Parasite density, age and sex are not in the public GEO record, so they could not be modelled.
+
+# Reproducibility
+
+All results come from running `run_all.R`, followed by rendering this report. Package versions are listed in `results/session_info.txt`.
+
+# References
+
+- Abdrabou W, Dieng MM, Diawara A, *et al.* Metabolome modulation of the host adaptive immunity in human malaria. *Nat Metab* 2021;3:1001-1016. <https://doi.org/10.1038/s42255-021-00404-9>
+- Dieng MM, Diawara A, Manikandan V, *et al.* Integrative genomic analysis reveals mechanisms of immune evasion in *P. falciparum* malaria. *Nat Commun* 2020;11:5093. <https://doi.org/10.1038/s41467-020-18915-6>
+- Lee HJ, Georgiadou A, Walther M, *et al.* Integrated pathogen load and dual transcriptome analysis of systemic host-pathogen interactions in severe malaria. *Sci Transl Med* 2018;10:eaar3619. <https://doi.org/10.1126/scitranslmed.aar3619>
+- Zhang YH, Su XZ, Li J, Shi JJ, Xie LH. Multicohort transcriptome analysis of whole blood identifies robust human response signatures in *Plasmodium falciparum* infections. *Malar J* 2022;21:333. <https://doi.org/10.1186/s12936-022-04374-5>
+- Love MI, Huber W, Anders S. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. *Genome Biol* 2014;15:550. <https://doi.org/10.1186/s13059-014-0550-8>
+- Law CW, Chen Y, Shi W, Smyth GK. voom: precision weights unlock linear model analysis tools for RNA-seq read counts. *Genome Biol* 2014;15:R29. <https://doi.org/10.1186/gb-2014-15-2-r29>
+- Wu D, Smyth GK. Camera: a competitive gene set test accounting for inter-gene correlation. *Nucleic Acids Res* 2012;40:e133. <https://doi.org/10.1093/nar/gks461>
+- Robinson MD, McCarthy DJ, Smyth GK. edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. *Bioinformatics* 2010;26:139-140. <https://doi.org/10.1093/bioinformatics/btp616>
+- Robinson MD, Oshlack A. A scaling normalization method for differential expression analysis of RNA-seq data. *Genome Biol* 2010;11:R25. <https://doi.org/10.1186/gb-2010-11-3-r25>
+- Zhu A, Ibrahim JG, Love MI. Heavy-tailed prior distributions for sequence count data: removing the noise and preserving large differences. *Bioinformatics* 2019;35:2084-2092. <https://doi.org/10.1093/bioinformatics/bty895>
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. *J R Stat Soc B* 1995;57:289-300. <https://doi.org/10.1111/j.2517-6161.1995.tb02031.x>
+- Ritchie ME, Phipson B, Wu D, *et al.* limma powers differential expression analyses for RNA-sequencing and microarray studies. *Nucleic Acids Res* 2015;43:e47. <https://doi.org/10.1093/nar/gkv007>
+- Friedman J, Hastie T, Tibshirani R. Regularization paths for generalized linear models via coordinate descent. *J Stat Softw* 2010;33:1-22. <https://doi.org/10.18637/jss.v033.i01>

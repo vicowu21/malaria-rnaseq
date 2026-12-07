@@ -1,0 +1,6 @@
+"measure","value"
+"Genes tested","15569"
+"Significant at FDR < 0.05 (any fold change)","10119"
+"Up (FDR < 0.05, log2FC > 1)","587"
+"Down (FDR < 0.05, log2FC < -1)","165"
+"Fold-change shrinkage method","apeglm"

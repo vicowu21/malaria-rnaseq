@@ -1,0 +1,4 @@
+"measure","value"
+"GO sets tested",3836
+"Sets up (FDR < 0.05)",87
+"Sets down (FDR < 0.05)",147

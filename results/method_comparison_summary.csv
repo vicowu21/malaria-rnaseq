@@ -1,0 +1,7 @@
+"measure","value"
+"Significant in DESeq2",10119
+"Significant in limma-voom",10087
+"Significant in both",9771
+"Jaccard index (overlap / union)",0.936
+"Correlation of log2 fold changes",0.995
+"Shared significant genes with the same direction (%)",100

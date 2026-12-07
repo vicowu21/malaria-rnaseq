@@ -1,0 +1,6 @@
+"cell_type","markers_found","median_change","children_increased","n_children","p_value","p_adj"
+"Neutrophils",6,0.73,14,19,0.0166,0.0207
+"Monocytes",5,0.45,13,19,0.0207,0.0207
+"T_cells",6,-1.47,0,19,0.000143,0.000358
+"B_cells",5,-0.57,4,19,0.00401,0.00668
+"NK_cells",5,-1.12,0,19,0.000143,0.000358

@@ -1,0 +1,6 @@
+"measure","value"
+"Significant genes, main model",10119
+"Significant genes, cell-score-adjusted model",3
+"Significant in both",3
+"Percent of main-model genes still significant after adjustment",0
+"Correlation of log2 fold changes (main vs adjusted)",0.377

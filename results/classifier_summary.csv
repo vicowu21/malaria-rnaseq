@@ -1,0 +1,6 @@
+"measure","value"
+"Honest AUC, mean over repeats",0.95
+"Honest AUC, SD over repeats",0.014
+"Honest accuracy at 0.5 threshold, mean",0.879
+"Leaky AUC, mean (for comparison only)",0.956
+"Genes in final model",38

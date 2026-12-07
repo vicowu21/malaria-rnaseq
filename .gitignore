@@ -1,0 +1,7 @@
+.Rproj.user/
+.Rhistory
+.RData
+data/
+results/*.rds
+report_files/
+report.html

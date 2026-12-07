@@ -1,0 +1,6 @@
+"item","value"
+"PC1 variance explained (%)","40.5"
+"PC2 variance explained (%)","11.9"
+"R-squared of PC1 on infection status","0.55"
+"R-squared of PC1 on child","0.28"
+"Possible outlier samples","none"

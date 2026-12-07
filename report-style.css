@@ -1,0 +1,197 @@
+/* Styles for report.qmd. Quarto embeds this file into report.html. */
+
+:root {
+  --ink: #1c2733;
+  --muted: #5b6875;
+  --rule: #d9dee3;
+  --accent: #14324a;      /* deep navy: title banner and headings */
+  --accent-soft: #eef3f7;
+  --infected: #c8423f;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  font-family: var(--sans);
+  color: var(--ink);
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+
+/* ---- Title banner ---------------------------------------------------- */
+.quarto-title-banner {
+  padding: 3rem 0 2.4rem;
+}
+.quarto-title-banner .title {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 2.3rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.quarto-title-banner .subtitle {
+  font-family: var(--sans);
+  font-size: 1.15rem;
+  opacity: 0.85;
+  margin-top: 0.6rem;
+}
+.quarto-title-meta-heading {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* ---- Headings -------------------------------------------------------- */
+h1, h2, h3 {
+  font-family: var(--serif);
+  color: var(--accent);
+  font-weight: 600;
+}
+h1 {
+  font-size: 1.75rem;
+  margin-top: 3rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+h2 { font-size: 1.3rem; margin-top: 2rem; }
+.header-section-number { color: var(--muted); font-weight: 400; }
+
+/* ---- Key findings ---------------------------------------------------- */
+.key-findings {
+  background: var(--accent-soft);
+  border-radius: 10px;
+  padding: 1.6rem 1.8rem 1.2rem;
+  margin: 0.5rem 0 2.5rem;
+}
+.key-findings h2.kf-title {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: var(--sans);
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.9rem;
+  margin-bottom: 1.2rem;
+}
+.stat {
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--rule);
+}
+.stat-num {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.9rem;
+  font-weight: 600;
+  color: var(--accent);
+  line-height: 1.1;
+}
+.stat-label {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 0.3rem;
+  line-height: 1.35;
+}
+.key-findings p:last-child { margin-bottom: 0.3rem; }
+@media (max-width: 760px) {
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---- Figures --------------------------------------------------------- */
+.quarto-figure {
+  margin: 1.8rem 0;
+}
+.quarto-figure img {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.6rem;
+  background: #fff;
+}
+figcaption, .figure-caption {
+  font-size: 0.88rem;
+  color: var(--muted);
+  text-align: left;
+  margin-top: 0.6rem;
+  line-height: 1.45;
+}
+
+/* ---- Tables ---------------------------------------------------------- */
+table.table {
+  font-size: 0.9rem;
+  margin: 1rem 0 1.8rem;
+  border-top: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+}
+table.table thead th {
+  font-weight: 600;
+  color: var(--accent);
+  border-bottom: 1px solid var(--accent) !important;
+  background: none;
+}
+table.table td, table.table th { padding: 0.45rem 0.7rem; border-color: var(--rule); }
+.table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-accent-bg: transparent; }
+table caption, .table-caption, .quarto-float-caption {
+  font-size: 0.88rem;
+  color: var(--muted);
+  caption-side: top;
+  text-align: left;
+}
+
+/* ---- Interpretation boxes -------------------------------------------- */
+.callout.callout-note {
+  border-left: 4px solid var(--accent) !important;
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  padding: 0.4rem 0.6rem;
+  margin: 1.8rem 0;
+}
+.callout.callout-note .callout-title-container,
+.callout.callout-note .callout-header {
+  font-family: var(--sans);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8rem;
+  color: var(--accent);
+  background: none;
+}
+
+/* ---- Table of contents ----------------------------------------------- */
+#TOC, #quarto-margin-sidebar { font-size: 0.85rem; }
+#toc-title { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.72rem; color: var(--muted); }
+
+/* ---- Misc ------------------------------------------------------------ */
+a { color: #1f5f8b; }
+code { color: var(--accent); background: var(--accent-soft); }
+ul li { margin-bottom: 0.35rem; }
+
+/* ---- Spacing and caption alignment ----------------------------------- */
+.cell { margin-bottom: 0.4rem; }
+.cell-output-display { margin-top: 0; margin-bottom: 0; }
+.quarto-figure { margin: 1.2rem 0 1.6rem; }
+.quarto-figure-center figcaption,
+.quarto-figure-center .figure-caption {
+  text-align: center;
+  max-width: 85%;
+  margin-left: auto;
+  margin-right: auto;
+}
+figcaption.quarto-float-caption-top,
+.quarto-float-caption-top {
+  text-align: left !important;
+  margin-bottom: 0.3rem;
+  font-weight: 500;
+}
+.table-striped > tbody > tr:nth-of-type(odd) > *,
+table.table > tbody > tr:nth-of-type(odd) > * {
+  --bs-table-bg-type: transparent;
+  --bs-table-accent-bg: transparent;
+  background-color: transparent;
+}
+figure.quarto-float-tbl, .quarto-float-tbl figcaption { margin-left: 0; padding-left: 0; }
